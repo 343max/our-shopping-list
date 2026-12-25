@@ -150,9 +150,16 @@ publish_release() (
   log "Release $tag live: $PUBLIC_URL/install/"
 )
 
-release_json=$(curl -fsSL --max-time 15 "https://api.github.com/repos/$REPO_SLUG/releases/latest") \
-  || fail "Could not read the latest release from GitHub"
-release_tag=$(printf '%s' "$release_json" | jq -r '.tag_name // empty')
+release_status=$(curl -sSL --max-time 15 -o "$STATE_DIR/latest-release.json" -w '%{http_code}' \
+  "https://api.github.com/repos/$REPO_SLUG/releases/latest") || fail "Could not reach GitHub for the latest release"
+if [ "$release_status" = "404" ]; then
+  release_tag=""
+  : > "$STATE_DIR/latest-release.json"
+elif [ "$release_status" = "200" ]; then
+  release_tag=$(jq -r '.tag_name // empty' "$STATE_DIR/latest-release.json")
+else
+  fail "GitHub returned HTTP $release_status for the latest release"
+fi
 if [ -z "$release_tag" ]; then
   log "No published release yet"
 elif [ "$(cat "$STATE_DIR/release.tag" 2>/dev/null || true)" = "$release_tag" ]; then
