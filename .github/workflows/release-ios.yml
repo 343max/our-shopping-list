@@ -1,0 +1,211 @@
+name: Release iOS
+
+# Deliberate releases only:
+#   - push a tag: git tag v1.0.0 && git push origin v1.0.0
+#   - or: gh workflow run release-ios.yml
+# Builds + signs the Ad Hoc IPA on GitHub's xcode-27 runner, bundles the OTA release and
+# attaches everything to a GitHub Release. 343max.de publishes it on the next deploy run
+# (`ssh max@343max.de shoppinglist-deploy`).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (default: release-<run number>)'
+        required: false
+        type: string
+      message:
+        description: 'Release message (default: commit subject)'
+        required: false
+        type: string
+
+concurrency:
+  group: release-ios
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      TEAM_ID: ATMW4AU45H
+      BUNDLE_ID: de.343max.shoppinglist
+      APP_URL: https://shoppinglist.343max.de
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Resolve version, build number and tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_MESSAGE: ${{ inputs.message }}
+        run: |
+          VERSION=$(grep -m1 'MARKETING_VERSION = ' ios/NitroUI.xcodeproj/project.pbxproj | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/')
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="$INPUT_TAG"
+            [ -n "$TAG" ] || TAG="release-$BUILD_NUMBER"
+          fi
+          MESSAGE="$INPUT_MESSAGE"
+          [ -n "$MESSAGE" ] || MESSAGE=$(git log -1 --pretty=%s)
+          {
+            echo "VERSION=$VERSION"
+            echo "BUILD_NUMBER=$BUILD_NUMBER"
+            echo "TAG=$TAG"
+            echo "MESSAGE=$MESSAGE"
+            echo "RELEASE_ID=rel-$BUILD_NUMBER"
+          } >> "$GITHUB_ENV"
+          echo "Version $VERSION, build $BUILD_NUMBER, tag $TAG"
+
+      - name: Write App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
+            echo "Missing GitHub secrets ASC_KEY_P8 / ASC_KEY_ID / ASC_ISSUER_ID" >&2
+            exit 1
+          fi
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Archive
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild archive \
+            -project ios/NitroUI.xcodeproj \
+            -scheme NitroUI \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/OurShoppingList.xcarchive \
+            -derivedDataPath build/DerivedData \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            MARKETING_VERSION="$VERSION" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Export Ad Hoc IPA
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath build/OurShoppingList.xcarchive \
+            -exportOptionsPlist ios/ExportOptions.plist \
+            -exportPath dist/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          IPA=$(find dist/export -maxdepth 1 -name '*.ipa' | head -n 1)
+          if [ -z "$IPA" ]; then
+            echo "exportArchive produced no IPA" >&2
+            exit 1
+          fi
+          cp "$IPA" dist/app.ipa
+          ls -l dist/app.ipa
+
+      - name: Bundle OTA release
+        run: |
+          OTA_ARTIFACTS_DIR=$(dirname "$(find build/DerivedData -type f -name embedded-manifest.json | head -n 1)")
+          if [ ! -f "$OTA_ARTIFACTS_DIR/embedded.hbc" ]; then
+            echo "OTA artifacts not found under build/DerivedData" >&2
+            exit 1
+          fi
+          FINGERPRINT=$(jq -r .fingerprint "$OTA_ARTIFACTS_DIR/fingerprint.json")
+          PREV_ARGS=()
+          if CATALOG=$(curl -fsSL --max-time 15 "$APP_URL/ota/shoppinglist/ios/production/$FINGERPRINT/catalog.json" 2>/dev/null); then
+            PREV_URL=$(printf '%s' "$CATALOG" | jq -r '.payload | fromjson | .releases[0].launchAsset.url // empty')
+            if [ -n "$PREV_URL" ] && curl -fsSL --max-time 60 "$PREV_URL" -o build/prev.hbc.gz && gunzip -c build/prev.hbc.gz > build/prev.hbc; then
+              PREV_ARGS=(--previous-bundle build/prev.hbc)
+              echo "Previous bundle for patches: $PREV_URL"
+            fi
+          fi
+          bun run nitro-ui bundle-ota \
+            --platform ios \
+            --base-dir "$OTA_ARTIFACTS_DIR" \
+            --output-dir dist/ota-release \
+            --release-id "$RELEASE_ID" \
+            --no-sourcemap \
+            "${PREV_ARGS[@]}"
+          ITEMS=(release-manifest.json objects patches)
+          if [ -d dist/ota-release/assets ]; then
+            ITEMS+=(assets)
+          fi
+          tar -czf dist/ota-release.tar.gz -C dist/ota-release "${ITEMS[@]}"
+          FINGERPRINT=$(jq -r .fingerprint dist/ota-release/release-manifest.json)
+          echo "FINGERPRINT=$FINGERPRINT" >> "$GITHUB_ENV"
+          echo "OTA release $RELEASE_ID for fingerprint $FINGERPRINT"
+
+      - name: Build install page bundle
+        run: |
+          bun run ota-selfhost/build-install.ts \
+            --version "$VERSION" \
+            --build "$BUILD_NUMBER" \
+            --base-url "$APP_URL" \
+            --out dist/install-page
+          tar -czf dist/install-page.tar.gz -C dist/install-page .
+          cp dist/install-page/manifest.plist dist/manifest.plist
+          jq -n \
+            --arg tag "$TAG" \
+            --arg version "$VERSION" \
+            --arg buildNumber "$BUILD_NUMBER" \
+            --arg fingerprint "$FINGERPRINT" \
+            --arg releaseId "$RELEASE_ID" \
+            --arg message "$MESSAGE" \
+            '{tag: $tag, version: $version, buildNumber: $buildNumber, fingerprint: $fingerprint, releaseId: $releaseId, message: $message}' \
+            > dist/release-info.json
+          cat dist/release-info.json
+          ls -l dist/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shopping-list-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            dist/app.ipa
+            dist/manifest.plist
+            dist/install-page.tar.gz
+            dist/ota-release.tar.gz
+            dist/release-info.json
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ASSETS=(dist/app.ipa dist/manifest.plist dist/install-page.tar.gz dist/ota-release.tar.gz dist/release-info.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "Shopping List $VERSION ($BUILD_NUMBER)" \
+              --notes "$MESSAGE" \
+              --latest
+          fi
+          echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
