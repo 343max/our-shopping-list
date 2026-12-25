@@ -46,6 +46,7 @@ fi
 
 if [ "$changed" = 1 ]; then
   log "Deploying scanner ${COMMIT:0:10}"
+  # Never touch .env, node_modules/, .deploy-state/ or the repo checkout itself.
   rsync -a --delete \
     --exclude '.env' --exclude 'node_modules' --exclude 'repo' --exclude '.deploy-state' \
     "$REPO_DIR/scanner/" "$DEPLOY_DIR/"

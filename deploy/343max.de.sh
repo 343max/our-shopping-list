@@ -57,9 +57,10 @@ changed_since() {
 # 1. Backend.
 if changed_since "$STATE_DIR/backend.commit" server/; then
   log "Deploying backend ${COMMIT:0:10}"
+  # Never touch .env, data/, ota/ (signing key), .deploy-state/ or the repo checkout itself.
   rsync -a --delete \
-    --exclude '.env' --exclude 'data' --exclude '.env.example' \
-    --exclude 'README.md' --exclude '*.test.ts' \
+    --exclude '.env' --exclude 'data' --exclude 'ota' --exclude 'repo' --exclude '.deploy-state' \
+    --exclude '.env.example' --exclude 'README.md' --exclude '*.test.ts' \
     "$REPO_DIR/server/" "$DEPLOY_DIR/"
   (cd "$DEPLOY_DIR" && docker compose up -d --build)
   ok=0
