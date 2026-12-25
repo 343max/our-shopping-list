@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Shop Dev — development icon -->
+  <defs>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M 64 0 L 0 0 0 64" fill="none" stroke="#1C2B26" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="#14201C"/>
+  <rect width="1024" height="1024" fill="url(#grid)"/>
+
+  <!-- glow disc behind the bag -->
+  <circle cx="512" cy="548" r="352" fill="#1A2C26"/>
+
+  <!-- handle -->
+  <path d="M 392 432 C 392 286, 632 286, 632 432" fill="none" stroke="#49A896" stroke-width="48" stroke-linecap="round"/>
+
+  <!-- spark -->
+  <path d="M 742 246 C 748 286, 760 298, 800 304 C 760 310, 748 322, 742 362 C 736 322, 724 310, 684 304 C 724 298, 736 286, 742 246 Z" fill="#F2CD7E"/>
+
+  <!-- bag body -->
+  <rect x="280" y="400" width="464" height="408" rx="64" fill="#49A896"/>
+
+  <!-- </> glyph -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 446 544 L 368 604 L 446 664"/>
+    <path d="M 556 520 L 470 688"/>
+    <path d="M 578 544 L 656 604 L 578 664"/>
+  </g>
+
+  <!-- DEV pill -->
+  <rect x="396" y="840" width="232" height="86" rx="43" fill="#F2CD7E"/>
+  <text x="512" y="900" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="54" font-weight="bold" letter-spacing="6" fill="#14201C">DEV</text>
+</svg>

@@ -1,0 +1,9 @@
+{
+  "name": "OurShoppingList",
+  "ota": {
+    "enabled": true,
+    "channels": {
+      "Release": "production"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+services:
+  scanner:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    devices:
+      - ${SCANNER_DEV}:/dev/scanner
+    environment:
+      - SCANNER_DEV=/dev/scanner

@@ -1,0 +1,18 @@
+services:
+  our-shopping-list:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - PORT=3000
+      - DB_PATH=/data/shopping-list.db
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - caddy
+
+networks:
+  caddy:
+    external: true

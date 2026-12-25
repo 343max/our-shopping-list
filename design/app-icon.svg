@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Shopping List — production / OTA icon -->
+  <rect width="1024" height="1024" fill="#F3F6F2"/>
+
+  <!-- soft mint disc behind the bag -->
+  <circle cx="512" cy="556" r="356" fill="#E2EFE9"/>
+
+  <!-- handle -->
+  <path d="M 392 432 C 392 286, 632 286, 632 432" fill="none" stroke="#1F6E62" stroke-width="48" stroke-linecap="round"/>
+
+  <!-- price tag hanging from the handle -->
+  <g transform="rotate(24 672 330)">
+    <rect x="630" y="272" width="84" height="118" rx="20" fill="#B0502A"/>
+    <circle cx="672" cy="304" r="10" fill="#F3F6F2"/>
+  </g>
+
+  <!-- bag body -->
+  <rect x="280" y="400" width="464" height="408" rx="64" fill="#1F6E62"/>
+
+  <!-- checklist rows -->
+  <g>
+    <rect x="344" y="474" width="60" height="60" rx="17" fill="#FFFFFF"/>
+    <path d="M 359 506 L 372 519 L 391 493" fill="none" stroke="#1F6E62" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="432" y="490" width="172" height="28" rx="14" fill="#FFFFFF" opacity="0.94"/>
+
+    <rect x="344" y="568" width="60" height="60" rx="17" fill="#FFFFFF"/>
+    <path d="M 359 600 L 372 613 L 391 587" fill="none" stroke="#1F6E62" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="432" y="584" width="138" height="28" rx="14" fill="#FFFFFF" opacity="0.94"/>
+
+    <rect x="344" y="662" width="60" height="60" rx="17" fill="#FFFFFF"/>
+    <rect x="432" y="678" width="104" height="28" rx="14" fill="#FFFFFF" opacity="0.94"/>
+  </g>
+</svg>

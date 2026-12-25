@@ -1,0 +1,27 @@
+node_modules/
+.nitro/
+.DS_Store
+*.tsbuildinfo
+**/xcuserdata/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+.env*.local
+
+# Secrets and local state (never commit)
+.env
+server/.env
+server/data/
+scanner/.env
+*.pem
+*.p12
+*.mobileprovision
+
+# Build output and local artifacts
+build/
+dist/
+artifacts/
+*.xcarchive/
+DerivedData/
