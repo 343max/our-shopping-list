@@ -17,6 +17,8 @@ const SCAN_LIST_NAME = (process.env.SCAN_LIST_NAME ?? 'Shopping').trim() || 'Sho
 const OFF_URL = (process.env.OPEN_FOOD_FACTS_URL ?? 'https://world.openfoodfacts.org').replace(/\/+$/, '')
 // Static files written by ota-selfhost/publish.ts: signed catalogs and content-addressed OTA objects.
 const OTA_DIR = (process.env.OTA_DIR ?? join(dirname(DB_PATH), 'ota')).replace(/\/+$/, '')
+// Static install page files (index.html, manifest.plist, app.ipa, icon.png) written by the deploy script.
+const INSTALL_DIR = (process.env.INSTALL_DIR ?? join(dirname(DB_PATH), 'install')).replace(/\/+$/, '')
 const SERVICE = 'our-shopping-list'
 
 if (ACCESS_CODES.length === 0) {
@@ -229,20 +231,26 @@ function isAuthorized(req: Request, allowScanKey: boolean): boolean {
   return SCAN_KEY.length > 0 && (matches(scanKey, SCAN_KEY) || matches(token, SCAN_KEY))
 }
 
-const OTA_CONTENT_TYPES: Record<string, string> = {
+const STATIC_CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.gz': 'application/gzip',
   '.notapat1': 'application/octet-stream',
+  '.ipa': 'application/octet-stream',
+  '.plist': 'application/xml; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
 }
 
-/** Serves OTA catalogs and content-addressed objects from OTA_DIR. Files are public: catalogs are signed. */
-async function serveOtaFile(relative: string): Promise<Response> {
+/** Serves a public static file from baseDir. Rejects traversal and missing files with 404. */
+async function serveStaticFile(baseDir: string, relative: string, cacheControl: (relative: string) => string): Promise<Response> {
   let decoded: string
   try {
     decoded = decodeURIComponent(relative)
@@ -252,19 +260,24 @@ async function serveOtaFile(relative: string): Promise<Response> {
   if (decoded.length === 0 || decoded.includes('\0') || decoded.includes('..') || decoded.startsWith('/')) {
     return fail('Not found.', 404)
   }
-  const filePath = join(OTA_DIR, decoded)
-  if (filePath.startsWith(`${OTA_DIR}${sep}`) === false) return fail('Not found.', 404)
+  const filePath = join(baseDir, decoded)
+  if (filePath.startsWith(`${baseDir}${sep}`) === false) return fail('Not found.', 404)
   const file = Bun.file(filePath)
   if ((await file.exists()) === false) return fail('Not found.', 404)
-  const immutable = decoded.startsWith('objects/') || decoded.startsWith('patches/') || decoded.startsWith('assets/')
   const dot = decoded.lastIndexOf('.')
   const extension = dot === -1 ? '' : decoded.slice(dot).toLowerCase()
   return new Response(file, {
     headers: {
-      'content-type': OTA_CONTENT_TYPES[extension] ?? 'application/octet-stream',
-      'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'content-type': STATIC_CONTENT_TYPES[extension] ?? 'application/octet-stream',
+      'cache-control': cacheControl(decoded),
     },
   })
+}
+
+/** OTA catalogs are revalidated; content-addressed objects, patches and assets never change. */
+function otaCacheControl(relative: string): string {
+  const immutable = relative.startsWith('objects/') || relative.startsWith('patches/') || relative.startsWith('assets/')
+  return immutable ? 'public, max-age=31536000, immutable' : 'no-cache'
 }
 
 function requireString(value: unknown, min: number, max: number): string | null {
@@ -488,7 +501,11 @@ async function route(req: Request): Promise<Response> {
     return json({ ok: true, service: SERVICE, time: new Date().toISOString() })
   }
   if (method === 'GET' && path.startsWith('/ota/')) {
-    return serveOtaFile(path.slice('/ota/'.length))
+    return serveStaticFile(OTA_DIR, path.slice('/ota/'.length), otaCacheControl)
+  }
+  if (method === 'GET' && (path === '/install' || path.startsWith('/install/'))) {
+    const relative = path === '/install' ? 'index.html' : path.slice('/install/'.length)
+    return serveStaticFile(INSTALL_DIR, relative, () => 'no-cache')
   }
   if (path.startsWith('/api/') === false) return fail('Not found.', 404)
 

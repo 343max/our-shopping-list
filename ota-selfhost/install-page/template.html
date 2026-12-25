@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Shopping List — Install</title>
+<style>
+  :root {
+    --bg: #F3F6F2; --card: #FFFFFF; --field: #E9EFEA; --ink: #13201A; --muted: #5C6E65;
+    --line: #D7E2DB; --accent: #1F6E62; --accent-ink: #FFFFFF; --soft: #DCEFEA; --soft-ink: #17544B;
+    --tag: #B0502A; --radius: 20px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0E1412; --card: #18211D; --field: #212B27; --ink: #ECF3EF; --muted: #9DAEA6;
+      --line: #2A3631; --accent: #49A896; --accent-ink: #04211B; --soft: #15332D; --soft-ink: #8FD4C6;
+      --tag: #E08A57;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45; -webkit-font-smoothing: antialiased;
+    min-height: 100vh; padding: 40px 20px 56px;
+  }
+  main { max-width: 420px; margin: 0 auto; }
+  .app { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .icon { width: 108px; height: 108px; border-radius: 26px; box-shadow: 0 10px 30px rgba(19, 32, 26, .18); display: block; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: 18px 0 4px; }
+  .meta { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
+  .button {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    height: 54px; border-radius: 27px; padding: 0 24px; width: 100%;
+    font-size: 17px; font-weight: 600; text-decoration: none; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .button:active { opacity: .85; }
+  .button.secondary { background: var(--soft); color: var(--soft-ink); height: 48px; font-size: 15px; border-radius: 24px; }
+  .button.ghost { background: var(--field); color: var(--ink); height: 48px; font-size: 15px; border-radius: 24px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 12px 4px 0; }
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 18px 18px 16px; margin-top: 26px;
+  }
+  .card h2 { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+  .card p { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+  input[type="text"] {
+    width: 100%; height: 48px; border-radius: 13px; border: 1px solid var(--line);
+    background: var(--field); color: var(--ink); font-size: 16px; padding: 0 14px; outline: none;
+    -webkit-appearance: none; appearance: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  .result { margin-top: 14px; display: none; gap: 10px; flex-direction: column; }
+  .result.visible { display: flex; }
+  .link {
+    background: var(--field); border-radius: 13px; padding: 11px 13px; font-size: 12px; line-height: 1.5;
+    color: var(--muted); word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 30px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 4px; background: var(--tag); margin-right: 6px; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="app">
+    <img class="icon" src="/install/icon.png" alt="Shopping List icon" width="108" height="108">
+    <h1>Shopping List</h1>
+    <p class="meta">Version {{VERSION}} · Build {{BUILD}} · Ad Hoc</p>
+    <a class="button" href="{{INSTALL_LINK}}">Install Shopping List</a>
+    <p class="hint">Open this page in <strong>Safari on your iPhone</strong> and tap Install. This is an Ad Hoc build — it installs on registered devices only.</p>
+  </section>
+
+  <section class="card">
+    <h2>Connect this device</h2>
+    <p>Already installed? Enter your household code to create a setup link that configures the app. The code stays in this browser and is never sent to the server.</p>
+    <label for="code">Household code</label>
+    <input id="code" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. sunny-otter-123">
+    <div class="result" id="result">
+      <div class="link" id="link"></div>
+      <a class="button secondary" id="open" href="#">Open in Shopping List</a>
+      <div class="row">
+        <button class="button ghost" id="copy" type="button">Copy link</button>
+      </div>
+      <p class="hint" style="margin-top:0">You can also type the code into the app manually.</p>
+    </div>
+  </section>
+
+  <footer><span class="dot"></span>Our Shopping List · self-hosted on 343max.de</footer>
+</main>
+<script>
+  (function () {
+    var ENDPOINT = {{ENDPOINT_JSON}};
+    var SCHEME = {{SCHEME_JSON}};
+    var input = document.getElementById('code');
+    var result = document.getElementById('result');
+    var linkView = document.getElementById('link');
+    var openButton = document.getElementById('open');
+    var copyButton = document.getElementById('copy');
+
+    function update() {
+      var code = input.value.trim();
+      if (code.length === 0) {
+        result.classList.remove('visible');
+        openButton.removeAttribute('href');
+        return;
+      }
+      var link = SCHEME + '://setup/?endpoint=' + encodeURIComponent(ENDPOINT) + '&secret=' + encodeURIComponent(code);
+      linkView.textContent = link;
+      openButton.setAttribute('href', link);
+      result.classList.add('visible');
+    }
+
+    function copy() {
+      var text = linkView.textContent || '';
+      if (text.length === 0) return;
+      var done = function () {
+        var previous = copyButton.textContent;
+        copyButton.textContent = 'Copied';
+        setTimeout(function () { copyButton.textContent = previous; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } else {
+        var range = document.createRange();
+        range.selectNodeContents(linkView);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        done();
+      }
+    }
+
+    input.addEventListener('input', update);
+    copyButton.addEventListener('click', copy);
+    update();
+  })();
+</script>
+</body>
+</html>

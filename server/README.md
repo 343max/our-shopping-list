@@ -50,34 +50,34 @@ curl -X POST https://shoppinglist.343max.de/api/scan \
   -d '{"barcode":"3017620422003"}'
 ```
 
+## Tests
+
+```sh
+bun test server     # auth, lists/items, scan (stubbed Open Food Facts), /ota + /install serving
+```
+
 ## Deploy
 
-Runs on `343max.de` (Hetzner) in `/home/max/docker/our-shopping-list` behind Caddy:
-
-```sh
-docker compose up -d --build
-```
+Runs on `343max.de` (Hetzner) in `/home/max/docker/our-shopping-list`, behind Caddy. Deployed by
+`ssh max@343max.de shoppinglist-deploy` (which runs `deploy/343max.de.sh` from the repo checkout on the server):
+it rsyncs `server.ts`, `Dockerfile` and `docker-compose.yml` from `server/` when they changed (leaving
+`.env` and `data/` alone), then `docker compose up -d --build` and checks `/api/health`.
 
 Caddy (in `/home/max/docker/webserver`) proxies `shoppinglist.343max.de` to `http://our-shopping-list:3000`
-on the external `caddy` network. The SQLite file lives in `./data/shopping-list.db`.
+on the external `caddy` network. Persistent state lives in `./data` (the SQLite file, `ota/`, `install/`).
 
-## Over-the-air updates (nitro-ota)
+## Static hosting: OTA updates and install page
 
-The backend also serves the static OTA files from `data/ota` (inside the same `./data` volume):
+The backend serves two static trees from the `./data` volume:
 
-- `GET /ota/<projectId>/<platform>/<channel>/<fingerprint>/catalog.json` — signed catalog (no-cache)
-- `GET /ota/objects/*`, `/ota/patches/*`, `/ota/assets/*` — content-addressed objects (immutable)
+| Path | Directory | Caching |
+| --- | --- | --- |
+| `GET /ota/<projectId>/<platform>/<channel>/<fingerprint>/catalog.json` | `data/ota/` | `no-cache` |
+| `GET /ota/objects/*`, `/ota/patches/*`, `/ota/assets/*` | `data/ota/` | `public, max-age=31536000, immutable` |
+| `GET /install/` (alias `/install`) → `index.html` | `data/install/` | `no-cache` |
+| `GET /install/manifest.plist`, `/install/app.ipa`, `/install/icon.png` | `data/install/` | `no-cache` |
 
-The app configures `CallstackOTADriver` with `callstack.json` (project `shoppinglist`, catalog base
-`https://shoppinglist.343max.de/ota`, public key `shoppinglist-1`). The Ed25519 signing key stays
-off the server, in `~/Library/Application Support/shoppinglist-ota/signing-key.pem` on the Mac.
-
-```sh
-# after a native build with ota.enabled archived its ota/ folder to artifacts/ios-1.0.0/ota:
-bun run nitro-ui bundle-ota --platform ios --base-dir artifacts/ios-1.0.0/ota \
-  --output-dir dist/ota-rel-002 --release-id rel_002
-bun run ota-selfhost/publish.ts dist/ota-rel-002 --release-id rel_002 --channel production
-```
-
-`publish.ts` copies the objects into the local www directory, signs the catalog and rsyncs
-everything to `/home/max/docker/our-shopping-list/data/ota/` on `343max.de`.
+`INSTALL_DIR` and `OTA_DIR` can override the directories (default: next to `DB_PATH`).
+Both trees are written by `deploy/343max.de.sh` from the latest GitHub Release; see `ota-selfhost/README.md`
+for the publisher and the install-page builder. The OTA Ed25519 signing key lives only on `343max.de`
+(`/home/max/docker/our-shopping-list/ota/signing-key.pem`, mode 600).
