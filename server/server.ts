@@ -250,7 +250,7 @@ const STATIC_CONTENT_TYPES: Record<string, string> = {
 }
 
 /** Serves a public static file from baseDir. Rejects traversal and missing files with 404. */
-async function serveStaticFile(baseDir: string, relative: string, cacheControl: (relative: string) => string): Promise<Response> {
+async function serveStaticFile(baseDir: string, relative: string, cacheControl: (relative: string) => string, head = false): Promise<Response> {
   let decoded: string
   try {
     decoded = decodeURIComponent(relative)
@@ -266,9 +266,10 @@ async function serveStaticFile(baseDir: string, relative: string, cacheControl: 
   if ((await file.exists()) === false) return fail('Not found.', 404)
   const dot = decoded.lastIndexOf('.')
   const extension = dot === -1 ? '' : decoded.slice(dot).toLowerCase()
-  return new Response(file, {
+  return new Response(head ? null : file, {
     headers: {
       'content-type': STATIC_CONTENT_TYPES[extension] ?? 'application/octet-stream',
+      'content-length': String(file.size),
       'cache-control': cacheControl(decoded),
     },
   })
@@ -500,12 +501,12 @@ async function route(req: Request): Promise<Response> {
   if (method === 'GET' && path === '/api/health') {
     return json({ ok: true, service: SERVICE, time: new Date().toISOString() })
   }
-  if (method === 'GET' && path.startsWith('/ota/')) {
-    return serveStaticFile(OTA_DIR, path.slice('/ota/'.length), otaCacheControl)
+  if ((method === 'GET' || method === 'HEAD') && path.startsWith('/ota/')) {
+    return serveStaticFile(OTA_DIR, path.slice('/ota/'.length), otaCacheControl, method === 'HEAD')
   }
-  if (method === 'GET' && (path === '/install' || path.startsWith('/install/'))) {
+  if ((method === 'GET' || method === 'HEAD') && (path === '/install' || path.startsWith('/install/'))) {
     const relative = path === '/install' ? 'index.html' : path.slice('/install/'.length)
-    return serveStaticFile(INSTALL_DIR, relative, () => 'no-cache')
+    return serveStaticFile(INSTALL_DIR, relative, () => 'no-cache', method === 'HEAD')
   }
   if (path.startsWith('/api/') === false) return fail('Not found.', 404)
 

@@ -251,6 +251,11 @@ describe('static files', () => {
     expect(ipa.status).toBe(200)
     expect(ipa.headers.get('content-type')).toBe('application/octet-stream')
     expect(await ipa.text()).toBe('ipa-bytes')
+
+    const head = await fetch(`${base}/install/app.ipa`, { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(head.headers.get('content-length')).toBe('9')
+    expect(await head.text()).toBe('')
   })
 
   test('missing files and traversal attempts are 404', async () => {
