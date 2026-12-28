@@ -75,15 +75,18 @@ else
   log "Backend unchanged"
 fi
 
-# 2. Dev server (source is bind-mounted into the container; lockfile changes rebuild the image).
-if changed_since "$STATE_DIR/dev.commit" src/ app.json callstack.json package.json bun.lock tsconfig.json; then
+# 2. Dev server (source is bind-mounted into the container; workspace or lockfile changes rebuild the image).
+if changed_since "$STATE_DIR/dev.commit" src/ Modules/ app.json callstack.json package.json bun.lock tsconfig.json; then
   log "Syncing dev server project ${COMMIT:0:10}"
-  mkdir -p "$DEV_DIR/project/src"
+  mkdir -p "$DEV_DIR/project/src" "$DEV_DIR/project/Modules"
   rsync -a --delete "$REPO_DIR/src/" "$DEV_DIR/project/src/"
+  rsync -a --delete \
+    --exclude 'node_modules' --exclude '.build' --exclude '.swiftpm' --exclude 'nitrogen' \
+    "$REPO_DIR/Modules/" "$DEV_DIR/project/Modules/"
   for file in app.json callstack.json package.json bun.lock tsconfig.json; do
     cp "$REPO_DIR/$file" "$DEV_DIR/project/$file"
   done
-  if changed_since "$STATE_DIR/dev.commit" package.json bun.lock; then
+  if changed_since "$STATE_DIR/dev.commit" package.json bun.lock Modules/; then
     (cd "$DEV_DIR" && docker compose up -d --build)
   else
     (cd "$DEV_DIR" && docker compose up -d)
