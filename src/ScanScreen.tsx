@@ -41,7 +41,15 @@ export function ScanScreen({ route }: { route: { params?: Routes['Scan'] } }) {
   const listId = route.params?.listId
   const listName = route.params?.listName
 
-  const [permissions] = useState(() => new BarcodeScannerPermissions())
+  const [permissions] = useState<BarcodeScannerPermissions | null>(() => {
+    try {
+      return new BarcodeScannerPermissions()
+    } catch (caught) {
+      // An older app binary whose JavaScript was updated (dev server or OTA) lacks the module.
+      console.warn('BarcodeScanner native module is unavailable.', caught)
+      return null
+    }
+  })
   const [permission, setPermission] = useState<CameraPermissionResponse | null>(null)
   const [permissionError, setPermissionError] = useState<string | null>(null)
   const [requesting, setRequesting] = useState(false)
@@ -58,7 +66,7 @@ export function ScanScreen({ route }: { route: { params?: Routes['Scan'] } }) {
   const isMounted = useCallback(() => mounted.current, [])
 
   const checkPermission = useCallback(async () => {
-    if (requestingRef.current) return
+    if (permissions === null || requestingRef.current) return
     try {
       const result = await permissions.getPermission()
       if (mounted.current === false) return
@@ -96,7 +104,7 @@ export function ScanScreen({ route }: { route: { params?: Routes['Scan'] } }) {
   }, [checkPermission])
 
   const allowCamera = async () => {
-    if (requestingRef.current) return
+    if (permissions === null || requestingRef.current) return
     requestingRef.current = true
     setRequesting(true)
     setPermissionError(null)
@@ -219,6 +227,32 @@ export function ScanScreen({ route }: { route: { params?: Routes['Scan'] } }) {
       </Text>
     </View>
   )
+
+  if (permissions === null) {
+    return (
+      <View layout={{ flex: 1 }} style={{ background: theme.background }}>
+        <View layout={{ paddingTop: insets.top + 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
+          {closeButton(false)}
+        </View>
+        <View
+          layout={{
+            flex: 1,
+            paddingHorizontal: 32,
+            paddingBottom: insets.bottom + 24,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Text fontSize={20} fontWeight="bold" textAlign="center" iosRenderer="label">
+            App update required
+          </Text>
+          <Text fontSize={15} lineHeight={22} color={theme.muted} textAlign="center" layout={{ marginTop: 8 }} iosRenderer="label">
+            This app build doesn’t include the barcode scanner yet. Reinstall the app, then try again.
+          </Text>
+        </View>
+      </View>
+    )
+  }
 
   if (permission === null || permission.status !== 'granted') {
     if (permission === null && permissionError === null) {
