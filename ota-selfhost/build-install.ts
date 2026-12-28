@@ -17,6 +17,10 @@ function flag(name: string): string | undefined {
 const version = (flag('version') ?? '1.0.0').trim()
 const build = (flag('build') ?? '1').trim()
 const baseUrl = (flag('base-url') ?? 'https://shoppinglist.343max.de').replace(/\/+$/, '')
+const installPath = (() => {
+  const value = (flag('path') ?? '/install').trim().replace(/^\/+|\/+$/g, '')
+  return value.length === 0 ? '' : `/${value}`
+})()
 const scheme = (flag('scheme') ?? 'de.343max.shoppinglist').trim()
 const bundleId = (flag('bundle-id') ?? 'de.343max.shoppinglist').trim()
 const title = (flag('title') ?? 'Shopping List').trim()
@@ -34,8 +38,10 @@ function json(value: string): string {
   return JSON.stringify(value).replaceAll('<', '\\u003c')
 }
 
-const ipaUrl = `${baseUrl}/install/app.ipa`
-const installLink = `itms-services://?action=download-manifest&url=${encodeURIComponent(`${baseUrl}/install/manifest.plist`)}`
+const installBaseUrl = `${baseUrl}${installPath}`
+const ipaUrl = `${installBaseUrl}/app.ipa`
+const iconUrl = `${installBaseUrl}/icon.png`
+const installLink = `itms-services://?action=download-manifest&url=${encodeURIComponent(`${installBaseUrl}/manifest.plist`)}`
 
 const manifest = readFileSync(join(templates, 'manifest.plist.template'), 'utf8')
   .replaceAll('{{IPA_URL}}', xml(ipaUrl))
@@ -44,6 +50,8 @@ const manifest = readFileSync(join(templates, 'manifest.plist.template'), 'utf8'
   .replaceAll('{{TITLE}}', xml(title))
 
 const page = readFileSync(join(templates, 'template.html'), 'utf8')
+  .replaceAll('{{TITLE}}', html(title))
+  .replaceAll('{{ICON_URL}}', html(iconUrl))
   .replaceAll('{{VERSION}}', html(version))
   .replaceAll('{{BUILD}}', html(build))
   .replaceAll('{{INSTALL_LINK}}', html(installLink))

@@ -28,6 +28,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan product barcodes to add items to your shopping list.</string>
+	<key>DevServerURL</key>
+	<string>$(DEV_SERVER_URL)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find NitroUI dev servers on your network.</string>
 	<key>UIApplicationSceneManifest</key>

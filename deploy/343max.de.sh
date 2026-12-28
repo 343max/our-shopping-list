@@ -135,7 +135,8 @@ publish_release() (
     || fail "OTA publish failed"
 
   mkdir -p "$DATA_DIR/install"
-  rsync -a --delete "$tmp/install-page/" "$DATA_DIR/install/"
+  # Keep unlisted dev install bundles (data/install/dev-*) alongside the production page.
+  rsync -a --delete --exclude 'dev-*' "$tmp/install-page/" "$DATA_DIR/install/"
   cp "$tmp/app.ipa" "$DATA_DIR/install/app.ipa"
   cp "$tmp/manifest.plist" "$DATA_DIR/install/manifest.plist"
 

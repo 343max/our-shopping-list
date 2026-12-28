@@ -38,6 +38,8 @@ beforeAll(async () => {
   writeFileSync(join(tmp, 'install', 'index.html'), '<!doctype html><title>install</title>')
   writeFileSync(join(tmp, 'install', 'manifest.plist'), '<plist><dict/></plist>')
   writeFileSync(join(tmp, 'install', 'app.ipa'), 'ipa-bytes')
+  mkdirSync(join(tmp, 'install', 'dev-unlisted'), { recursive: true })
+  writeFileSync(join(tmp, 'install', 'dev-unlisted', 'index.html'), '<!doctype html><title>dev install</title>')
 
   const port = 20000 + Math.floor(Math.random() * 20000)
   base = `http://127.0.0.1:${port}`
@@ -371,6 +373,12 @@ describe('static files', () => {
     expect(head.status).toBe(200)
     expect(head.headers.get('content-length')).toBe('9')
     expect(await head.text()).toBe('')
+
+    const devPage = await fetch(`${base}/install/dev-unlisted`)
+    expect(devPage.status).toBe(200)
+    expect(devPage.headers.get('content-type')).toContain('text/html')
+    expect(await devPage.text()).toContain('dev install')
+    expect((await fetch(`${base}/install/dev-unlisted/`)).status).toBe(200)
   })
 
   test('missing files and traversal attempts are 404', async () => {

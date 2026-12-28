@@ -260,8 +260,16 @@ async function serveStaticFile(baseDir: string, relative: string, cacheControl: 
   if (decoded.length === 0 || decoded.includes('\0') || decoded.includes('..') || decoded.startsWith('/')) {
     return fail('Not found.', 404)
   }
-  const filePath = join(baseDir, decoded)
+  let filePath = join(baseDir, decoded)
   if (filePath.startsWith(`${baseDir}${sep}`) === false) return fail('Not found.', 404)
+  if (decoded.endsWith('/') === false && (await Bun.file(filePath).exists()) === false) {
+    // Folders such as /install/dev/ serve their index.html at the normalized path.
+    const indexPath = join(filePath, 'index.html')
+    if ((await Bun.file(indexPath).exists()) === true) {
+      filePath = indexPath
+      decoded = `${decoded}/index.html`
+    }
+  }
   const file = Bun.file(filePath)
   if ((await file.exists()) === false) return fail('Not found.', 404)
   const dot = decoded.lastIndexOf('.')

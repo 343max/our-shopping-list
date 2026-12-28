@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Shopping List — Install</title>
+<title>{{TITLE}} — Install</title>
 <style>
   :root {
     --bg: #F3F6F2; --card: #FFFFFF; --field: #E9EFEA; --ink: #13201A; --muted: #5C6E65;
@@ -69,10 +69,10 @@
 <body>
 <main>
   <section class="app">
-    <img class="icon" src="/install/icon.png" alt="Shopping List icon" width="108" height="108">
-    <h1>Shopping List</h1>
+    <img class="icon" src="{{ICON_URL}}" alt="{{TITLE}} icon" width="108" height="108">
+    <h1>{{TITLE}}</h1>
     <p class="meta">Version {{VERSION}} · Build {{BUILD}} · Ad Hoc</p>
-    <a class="button" href="{{INSTALL_LINK}}">Install Shopping List</a>
+    <a class="button" href="{{INSTALL_LINK}}">Install {{TITLE}}</a>
     <p class="hint">Open this page in <strong>Safari on your iPhone</strong> and tap Install. This is an Ad Hoc build — it installs on registered devices only.</p>
   </section>
 
@@ -91,7 +91,7 @@
     </div>
   </section>
 
-  <footer><span class="dot"></span>Our Shopping List · self-hosted on 343max.de</footer>
+  <footer><span class="dot"></span>{{TITLE}} · self-hosted on 343max.de</footer>
 </main>
 <script>
   (function () {
