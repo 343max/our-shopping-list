@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
 import {
   List,
   ListDataSource,
@@ -201,6 +202,7 @@ function ItemRow({ item, onToggle, onRemove }: { item: Item; onToggle(item: Item
 
 export function ListDetailScreen({ route }: { route: { params: Routes['ListDetail'] } }) {
   const { listId } = route.params
+  const navigation = useNavigation<StackNavigationProp<Routes, 'ListDetail'>>()
   const connection = useConnectionOrThrow()
   const { forget } = useConnection()
   const theme = useTheme()
@@ -387,6 +389,7 @@ export function ListDetailScreen({ route }: { route: { params: Routes['ListDetai
   }), [])
 
   const addTap = useTap(() => { void add() })
+  const scanTap = useTap(() => navigation.push('Scan', { listId, listName: route.params.name }))
   const retryTap = useTap(() => { void load(false) })
   const canAdd = draft.trim().length > 0 && adding === false
 
@@ -453,6 +456,15 @@ export function ListDetailScreen({ route }: { route: { params: Routes['ListDetai
           layout={{ flex: 1, minHeight: 46, paddingHorizontal: 14, paddingVertical: 11 }}
           style={{ background: theme.field, cornerRadius: 23 }}
         />
+        <View
+          gestureRecognizers={scanTap}
+          layout={{ height: 46, paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' }}
+          style={{ background: theme.accentSoft, cornerRadius: 23 }}
+        >
+          <Text fontSize={15} fontWeight="semibold" color={theme.onAccentSoft} numberOfLines={1} iosRenderer="core-text">
+            Scan
+          </Text>
+        </View>
         <View
           gestureRecognizers={addTap}
           layout={{ height: 46, paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center' }}

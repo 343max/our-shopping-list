@@ -35,14 +35,19 @@ All responses are JSON. Everything except `/api/health` needs `Authorization: Be
 | PATCH | `/api/lists/:id/items/:itemId` | Any of `{ "checked": true, "name": "...", "quantity": 2, "note": "..." }` |
 | DELETE | `/api/lists/:id/items/:itemId` | Remove an item |
 | POST | `/api/lists/:id/clear-checked` | Delete all checked items |
-| POST | `/api/scan` | `X-Scan-Key: <scan key>`; `{ "barcode": "3017620422003" }` plus optional `listId`, `listName`, `name` |
+| POST | `/api/scan` | `X-Scan-Key: <scan key>`; `{ "barcode": "3017620422003" }` (or legacy `"ean"`) plus optional `listId`, `listName`, `name`. `barcode` must be 1–256 printable characters with no control characters and not whitespace-only; it is stored verbatim |
 
 ### Scanning
 
 `POST /api/scan` resolves the target list (`listId` → `listName` → `SCAN_LIST_NAME`, created if missing),
-looks the barcode up on Open Food Facts (cached in SQLite; an explicit `name` skips the lookup, unknown
-barcodes become "Unknown product"), and adds the item with `source: "scan"`. Scanning the same barcode
-again increments its quantity; scanning an item that is already checked moves it back to the open list.
+and accepts scanned codes from EAN/UPC, QR or Code 128 (1–256 printable characters, not whitespace-only,
+no control characters). The code is stored verbatim without trimming or normalization.
+
+Only retail GTIN/EAN codes (digits only, 8, 12, 13 or 14 characters) are looked up on Open Food Facts
+(cached in SQLite). For all other payloads — and whenever an explicit `name` is given — no Open Food Facts
+request is made: the provided `name` is used, otherwise a cached product if one exists, otherwise the item
+becomes `"Unknown product"`. The item is added with `source: "scan"`. Scanning the same barcode again
+increments its quantity; scanning an item that is already checked moves it back to the open list.
 
 ```sh
 curl -X POST https://shoppinglist.343max.de/api/scan \

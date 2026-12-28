@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "barcodescanner"
+  ],
+  "apple": {
+    "moduleName": "BarcodeScanner"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "barcodescanner"
+    ],
+    "cxxLibName": "BarcodeScanner"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

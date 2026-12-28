@@ -38,6 +38,17 @@ export interface AddItemResult extends ItemMutationResult {
   outcome: 'added' | 'incremented' | 'reopened'
 }
 
+export interface ScanResult extends ItemMutationResult {
+  ok: true
+  outcome: 'added' | 'incremented' | 'reopened'
+  lookup: string
+  product: {
+    barcode: string
+    name: string
+    brand: string | null
+  }
+}
+
 export class ApiError extends Error {
   status: number
 
@@ -124,6 +135,21 @@ export async function addItem(connection: Connection, listId: string, name: stri
   return request<AddItemResult>(connection, `/api/lists/${encodeURIComponent(listId)}/items`, {
     method: 'POST',
     body: { name },
+  })
+}
+
+export async function scanBarcode(
+  connection: Connection,
+  barcode: string,
+  options?: { listId?: string; listName?: string },
+): Promise<ScanResult> {
+  return request<ScanResult>(connection, '/api/scan', {
+    method: 'POST',
+    body: {
+      barcode,
+      ...(options?.listId !== undefined ? { listId: options.listId } : {}),
+      ...(options?.listName !== undefined ? { listName: options.listName } : {}),
+    },
   })
 }
 

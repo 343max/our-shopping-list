@@ -12,6 +12,7 @@ let tmp = ''
 let base = ''
 let offServer: ReturnType<typeof Bun.serve>
 let server: ReturnType<typeof Bun.spawn>
+let offRequests: string[] = []
 
 beforeAll(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'shopping-list-test-'))
@@ -21,6 +22,7 @@ beforeAll(async () => {
     port: 0,
     fetch(request) {
       const url = new URL(request.url)
+      offRequests.push(url.pathname)
       if (url.pathname === `/api/v2/product/${KNOWN_EAN}.json`) {
         return Response.json({ status: 1, product: { product_name: 'Test Peanut Butter', brands: 'TestBrand, Second' } })
       }
@@ -181,17 +183,20 @@ describe('lists and items', () => {
 
 describe('scanner endpoint', () => {
   test('looks up a known barcode, caches it, and increments on rescan', async () => {
+    offRequests.length = 0
     const first = await scan(KNOWN_EAN)
     expect(first.status).toBe(200)
     expect(first.data.outcome).toBe('added')
     expect(first.data.lookup).toBe('openfoodfacts')
     expect(first.data.product).toMatchObject({ barcode: KNOWN_EAN, name: 'Test Peanut Butter', brand: 'TestBrand' })
     expect(first.data.list.name).toBe('Shopping')
+    expect(offRequests).toEqual([`/api/v2/product/${KNOWN_EAN}.json`])
 
     const second = await scan(KNOWN_EAN)
     expect(second.data.outcome).toBe('incremented')
     expect(second.data.lookup).toBe('cache')
     expect(second.data.item.quantity).toBe(2)
+    expect(offRequests.length).toBe(1)
   })
 
   test('unknown barcodes fall back; an explicit name skips the lookup', async () => {
@@ -220,7 +225,117 @@ describe('scanner endpoint', () => {
       body: JSON.stringify({ barcode: '5555555555555' }),
     })
     expect(viaAccess.status).toBe(200)
-    expect((await scan('ab')).status).toBe(422)
+    expect((await scan('   ')).status).toBe(422)
+  })
+
+  test('only retail GTIN/EAN codes are looked up on Open Food Facts', async () => {
+    offRequests.length = 0
+    for (const code of ['12345678', '123456789012', '1234567890123', '12345678901234']) {
+      const result = await scan(code)
+      expect(result.status).toBe(200)
+    }
+    expect(offRequests.length).toBe(4)
+
+    offRequests.length = 0
+    const fifteenDigits = await scan('123456789012345')
+    expect(fifteenDigits.status).toBe(200)
+    expect(fifteenDigits.data.lookup).toBe('fallback')
+    expect(fifteenDigits.data.product.name).toBe('Unknown product')
+    expect(offRequests.length).toBe(0)
+  })
+
+  test('QR payloads are stored verbatim and skip Open Food Facts', async () => {
+    const qr = 'https://example.com/checkout?item=Milch & Brot=2&größe=large#fridge'
+    expect(qr.length).toBeGreaterThan(32)
+    offRequests.length = 0
+
+    const first = await scan(qr, { listName: 'QR scans' })
+    expect(first.status).toBe(200)
+    expect(first.data.outcome).toBe('added')
+    expect(first.data.lookup).toBe('fallback')
+    expect(first.data.product).toEqual({ barcode: qr, name: 'Unknown product', brand: null })
+    expect(first.data.item.barcode).toBe(qr)
+    expect(first.data.item.name).toBe('Unknown product')
+    expect(first.data.item.source).toBe('scan')
+    expect(offRequests.length).toBe(0)
+
+    const detail = await call('GET', `/api/lists/${first.data.list.id}`)
+    expect(detail.data.items.some((item: any) => item.barcode === qr)).toBe(true)
+
+    const again = await scan(qr, { listName: 'QR scans' })
+    expect(again.status).toBe(200)
+    expect(again.data.outcome).toBe('incremented')
+    expect(again.data.lookup).toBe('fallback')
+    expect(offRequests.length).toBe(0)
+  })
+
+  test('Code 128 payloads skip Open Food Facts and honor provided names', async () => {
+    const code128 = 'INV-2026-00042-A'
+    offRequests.length = 0
+    const fallback = await scan(code128, { listName: 'Code 128' })
+    expect(fallback.status).toBe(200)
+    expect(fallback.data.outcome).toBe('added')
+    expect(fallback.data.lookup).toBe('fallback')
+    expect(fallback.data.item.barcode).toBe(code128)
+    expect(fallback.data.product).toEqual({ barcode: code128, name: 'Unknown product', brand: null })
+    expect(offRequests.length).toBe(0)
+
+    const named = await scan('ORDER-9988-B', { listName: 'Code 128 named', name: 'Custom labeled code' })
+    expect(named.status).toBe(200)
+    expect(named.data.lookup).toBe('provided')
+    expect(named.data.item.name).toBe('Custom labeled code')
+    expect(named.data.item.barcode).toBe('ORDER-9988-B')
+    expect(named.data.product).toEqual({ barcode: 'ORDER-9988-B', name: 'Custom labeled code', brand: null })
+    expect(offRequests.length).toBe(0)
+  })
+
+  test('rejects empty, whitespace-only, control-character and overlong scan codes', async () => {
+    offRequests.length = 0
+    const invalid: unknown[] = [
+      '',
+      '   ',
+      '\t\n',
+      'bad\u0000code',
+      'line\nbreak',
+      'bell\u0007',
+      'del\u007fchar',
+      'x'.repeat(257),
+      null,
+      123,
+    ]
+    for (const value of invalid) {
+      const result = await scan(value as string)
+      expect(result.status).toBe(422)
+      expect(result.data.error).toBe('barcode must be 1 to 256 printable characters.')
+    }
+    expect(offRequests.length).toBe(0)
+
+    const maxLength = await scan('x'.repeat(256), { listName: 'Long codes' })
+    expect(maxLength.status).toBe(200)
+    expect(maxLength.data.item.barcode).toBe('x'.repeat(256))
+    expect(offRequests.length).toBe(0)
+  })
+
+  test('legacy ean field fallback works and shares the same validation', async () => {
+    const legacyEan = '7777777777777'
+    offRequests.length = 0
+    const response = await fetch(`${base}/api/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Scan-Key': SCAN },
+      body: JSON.stringify({ ean: legacyEan }),
+    })
+    expect(response.status).toBe(200)
+    const data = (await response.json()) as any
+    expect(data.product.barcode).toBe(legacyEan)
+    expect(data.lookup).toBe('fallback')
+    expect(offRequests).toEqual([`/api/v2/product/${legacyEan}.json`])
+
+    const bad = await fetch(`${base}/api/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Scan-Key': SCAN },
+      body: JSON.stringify({ ean: '   ' }),
+    })
+    expect(bad.status).toBe(422)
   })
 })
 

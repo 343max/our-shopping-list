@@ -6,6 +6,7 @@ import { ConnectionScreen } from './ConnectionScreen'
 import { ListDetailScreen } from './ListDetailScreen'
 import { ListsScreen } from './ListsScreen'
 import type { Routes } from './routes'
+import { ScanScreen } from './ScanScreen'
 import { useSetupLinks } from './setupLink'
 import { SettingsScreen } from './SettingsScreen'
 import type { Connection } from './storage'
@@ -56,6 +57,7 @@ function ConnectedApp() {
           component={ListDetailScreen}
           options={({ route }) => ({ title: route.params.name })}
         />
+        <Stack.Screen name="Scan" component={ScanScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
       </Stack.Navigator>
     </NavigationContainer>

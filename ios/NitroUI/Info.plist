@@ -26,6 +26,8 @@
 	<array>
 		<string>_nitroui._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan product barcodes to add items to your shopping list.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find NitroUI dev servers on your network.</string>
 	<key>UIApplicationSceneManifest</key>

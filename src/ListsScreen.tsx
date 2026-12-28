@@ -115,6 +115,7 @@ export function ListsScreen() {
   const runningRelease = ota.state?.runningReleaseId ?? ''
 
   const newListTap = useTap(() => setCreating(true))
+  const scanTap = useTap(() => navigation.push('Scan'))
   const settingsTap = useTap(() => navigation.push('Settings'))
   const retryTap = useTap(() => { void load() })
 
@@ -245,14 +246,25 @@ export function ListsScreen() {
       {content}
 
       <View layout={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: insets.bottom + 12 }}>
-        <View
-          gestureRecognizers={newListTap}
-          layout={{ height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}
-          style={{ background: theme.accent, cornerRadius: 26 }}
-        >
-          <Text fontSize={16} fontWeight="semibold" color={theme.onAccent} numberOfLines={1} iosRenderer="core-text">
-            +  New list
-          </Text>
+        <View layout={{ flexDirection: 'row', alignItems: 'center', columnGap: 10 }}>
+          <View
+            gestureRecognizers={scanTap}
+            layout={{ height: 52, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}
+            style={{ background: theme.accentSoft, cornerRadius: 26 }}
+          >
+            <Text fontSize={16} fontWeight="semibold" color={theme.onAccentSoft} numberOfLines={1} iosRenderer="core-text">
+              Scan
+            </Text>
+          </View>
+          <View
+            gestureRecognizers={newListTap}
+            layout={{ flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}
+            style={{ background: theme.accent, cornerRadius: 26 }}
+          >
+            <Text fontSize={16} fontWeight="semibold" color={theme.onAccent} numberOfLines={1} iosRenderer="core-text">
+              +  New list
+            </Text>
+          </View>
         </View>
       </View>
 

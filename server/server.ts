@@ -288,6 +288,20 @@ function requireString(value: unknown, min: number, max: number): string | null 
   return trimmed
 }
 
+/** Validates a scanned code verbatim: 1–256 printable characters, no control chars, not whitespace-only. */
+function requireScanCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  if (value.length < 1 || value.length > 256) return null
+  if (value.trim().length === 0) return null
+  if (/[\u0000-\u001F\u007F-\u009F]/.test(value)) return null
+  return value
+}
+
+/** Retail GTIN/EAN codes are digits only, 8, 12, 13 or 14 characters long. */
+function isRetailGtin(barcode: string): boolean {
+  return /^\d{8}$|^\d{12,14}$/.test(barcode)
+}
+
 function requireQuantity(value: unknown): number | null {
   if (typeof value !== 'number' || Number.isInteger(value) === false) return null
   if (value < 1 || value > 99) return null
@@ -344,6 +358,12 @@ async function resolveProduct(barcode: string, providedName: string | undefined)
     return { product: { barcode, name: providedName, brand: null }, lookup: 'provided' }
   }
   const cached = productQueries.byBarcode.get(barcode) ?? undefined
+  if (isRetailGtin(barcode) === false) {
+    if (cached !== undefined) {
+      return { product: { barcode, name: cached.name, brand: cached.brand }, lookup: 'cache' }
+    }
+    return { product: { barcode, name: 'Unknown product', brand: null }, lookup: 'fallback' }
+  }
   const now = Date.now()
   if (cached !== undefined && now - cached.fetched_at < PRODUCT_CACHE_MS) {
     return { product: { barcode, name: cached.name, brand: cached.brand }, lookup: 'cache' }
@@ -457,9 +477,9 @@ async function handleScan(req: Request): Promise<Response> {
   const body = await readBody(req)
   if (body === null) return fail('Expected a JSON object.', 400)
   const rawBarcode = body.barcode ?? body.ean
-  const barcode = requireString(rawBarcode, 4, 32)
-  if (barcode === null || /^[A-Za-z0-9-]+$/.test(barcode) === false) {
-    return fail('barcode must be 4 to 32 letters, digits or dashes.', 422)
+  const barcode = requireScanCode(rawBarcode)
+  if (barcode === null) {
+    return fail('barcode must be 1 to 256 printable characters.', 422)
   }
   const providedName = nonEmpty(body.name)
   if (body.name !== undefined && body.name !== null && providedName === undefined) {
